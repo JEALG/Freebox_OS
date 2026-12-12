@@ -742,11 +742,13 @@ class Free_API
         $DownloadUrl = '/api/' . $API_version . '/downloads/';
         $result = $this->fetch($DownloadUrl);
 
-        if ($result == 'auth_required') {
+        if ($result === 'auth_required') {
             $result = $this->fetch($DownloadUrl);
         }
-        if ($result === false)
+        if (!is_array($result) || !isset($result['result']) || !is_array($result['result'])) {
             return false;
+        }
+        $downloads = false;
         $nbDL = count($result['result']);
         for ($i = 0; $i < $nbDL; ++$i) {
             if ($Etat == 0)
@@ -754,9 +756,9 @@ class Free_API
             if ($Etat == 1)
                 $downloads = $this->fetch($DownloadUrl . $result['result'][$i]['id'], array("status" => "downloading"), "PUT");
         }
-        if ($downloads === false)
+        if (!is_array($downloads))
             return false;
-        if ($downloads['success'])
+        if (!empty($downloads['success']))
             return $downloads['success'];
         else
             return false;
