@@ -942,116 +942,91 @@ class Free_API
         // Accepted
         $listNumber_accepted = '';
         $listNumber_accepted_new = '';
-        $Free_API = new Free_API();
-        $result = $Free_API->universal_get('universalAPI', null, null, 'call/log/', true, true, true);
-        $retourFbx = array('missed' => 0, 'listmissed' => "", 'missed_new' => 0, 'listmissed_new' => "", 'accepted' => 0, 'listaccepted' => "", 'accepted_new' => 0, 'listaccepted_new' => "", 'outgoing' => 0, 'listoutgoing' => "");
-        if ($result === false) {
+
+        $result = $this->universal_get('universalAPI', null, null, 'call/log/', true, true, true);
+        $retourFbx = array('missed' => 0, 'listmissed' => "", 'missed_new' => 0, 'listmissed_new' => "", 'accepted' => 0, 'listaccepted' => "", 'accepted_new' => 0, 'listaccepted_new' => "", 'outgoing' => 0, 'listoutgoing' => "", 'listoutgoing_new' => "");
+
+        // Erreur ou retour inattendu (false, 'service_down', null...)
+        if ($result === false || !is_array($result)) {
             return false;
         }
-        if (isset($result['success'])) {
-            if ($result['success']) {
-                $timestampToday = mktime(0, 0, 0, date('n'), date('j'), date('Y'));
-                $dateToday = date('d/m/Y', $timestampToday);
-                $timeToday = date('H:i', $timestampToday);
-                log::add('Freebox_OS', 'debug', '──────────▶︎:fg-success: ' . (__('Date et heure du jour', __FILE__)) . ' ::/fg: ' . $dateToday . ' ' . $timeToday    . ' (' . $timestampToday . ')');
-                if (isset($result['result'])) {
-                    $nb_call = count($result['result']);
-                    // Outgoing
-                    $cptAppel_outgoing = 0;
-                    $cptAppel_outgoing_new = 0;
-                    // Missed
-                    $cptAppel_missed = 0;
-                    $cptAppel_missed_new = 0;
-                    // Accepted
-                    $cptAppel_accepted = 0;
-                    $cptAppel_accepted_new = 0;
-                    for ($k = 0; $k < $nb_call; $k++) {
-                        $jour = $result['result'][$k]['datetime'];
-                        $date = date('d/m/Y', $jour);
-                        $time = date('H:i', $result['result'][$k]['datetime']);
-
-                        if ($jour >= $timestampToday) {
-                            log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure d\'appel avec l\'ID', __FILE__)) . ' ' . $result['result'][$k]['id'] . '::/fg: ' . $date . ' ' . $time  . ' ('  . $jour . ')');
-                            if ($result['result'][$k]['name'] == null) {
-                                $name = $result['result'][$k]['number'];
-                            } else {
-                                $name = $result['result'][$k]['name'];
-                            }
-
-                            if ($result['result'][$k]['type'] == 'missed') {
-                                if ($result['result'][$k]['new'] === true) {
-                                    // Uniquement les nouveaux appels
-                                    $cptAppel_missed_new++;
-                                    if ($listNumber_missed_new === '') {
-                                        $newligne = null;
-                                    } else {
-                                        $newligne = '<br>';
-                                    }
-                                    $listNumber_missed_new .= $newligne . $name . ' ' . (__('à', __FILE__)) . ' ' . $time . ' ' . (__('de', __FILE__)) . ' ' . $this->fmt_duree($result['result'][$k]['duration']);
-                                } else {
-                                    // Ensemble des appels
-                                    $cptAppel_missed++;
-                                    if ($listNumber_missed === '') {
-                                        $newligne = null;
-                                    } else {
-                                        $newligne = '<br>';
-                                    }
-                                    $listNumber_missed .= $newligne . $name . ' ' . (__('à', __FILE__)) . ' ' . $time . ' ' . (__('de', __FILE__)) . ' '  . $this->fmt_duree($result['result'][$k]['duration']);
-                                }
-                            }
-                            if ($result['result'][$k]['type'] == 'accepted') {
-                                if ($result['result'][$k]['new'] == true) {
-                                    // Uniquement les nouveaux appels
-                                    $cptAppel_accepted_new++;
-                                    if ($listNumber_accepted_new === '') {
-                                        $newligne = null;
-                                    } else {
-                                        $newligne = '<br>';
-                                    }
-                                    $listNumber_accepted_new .= $newligne . $name . ' ' . (__('à', __FILE__)) . ' ' . $time . ' ' . (__('de', __FILE__)) . ' ' . $this->fmt_duree($result['result'][$k]['duration']);
-                                } else {
-                                    // Ensemble des appels
-                                    $cptAppel_accepted++;
-                                    if ($listNumber_accepted === '') {
-                                        $newligne = null;
-                                    } else {
-                                        $newligne = '<br>';
-                                    }
-                                    $listNumber_accepted .= $newligne . $name . ' ' . (__('à', __FILE__)) . ' ' . $time . ' ' . (__('de', __FILE__)) . ' '  . $this->fmt_duree($result['result'][$k]['duration']);
-                                }
-                            }
-                            if ($result['result'][$k]['type'] == 'outgoing') {
-                                $cptAppel_outgoing++;
-                                if ($result['result'][$k]['new'] == true) {
-                                    $cptAppel_outgoing_new++;
-                                    if ($listNumber_outgoing_new === '') {
-                                        $newligne = null;
-                                    } else {
-                                        $newligne = '<br>';
-                                    }
-                                    $listNumber_outgoing_new .= $newligne . $name . ' ' . (__('à', __FILE__)) . ' ' . $time . ' ' . (__('de', __FILE__)) . ' ' . $this->fmt_duree($result['result'][$k]['duration']);
-                                }
-                                if ($listNumber_outgoing === '') {
-                                    $newligne = null;
-                                } else {
-                                    $newligne = '<br>';
-                                }
-                                $listNumber_outgoing .= $newligne . $name . ' ' . (__('à', __FILE__)) . ' ' . $time . ' ' . (__('de', __FILE__)) . ' ' . $this->fmt_duree($result['result'][$k]['duration']);
-                            }
-                        } else {
-                            log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure d\'appel avec l\'ID', __FILE__)) . ' ' . $result['result'][$k]['id'] . ')::/fg: ' . $date . ' ' . $time . ' ('  . $jour . ')' . ' :fg-warning:' . (__('cet appel est exclu de la liste', __FILE__)) . ':/fg:');
-                        }
-                    }
-                    $retourFbx = array('missed' => $cptAppel_missed, 'listmissed' => $listNumber_missed, 'missed_new' => $cptAppel_missed_new, 'listmissed_new' => $listNumber_missed_new, 'accepted' => $cptAppel_accepted, 'listaccepted' => $listNumber_accepted, 'accepted_new' => $cptAppel_accepted_new, 'listaccepted_new' => $listNumber_accepted_new, 'outgoing' => $cptAppel_outgoing, 'listoutgoing' => $listNumber_outgoing, 'listoutgoing_new' => $listNumber_outgoing_new);
-                }
-                return $retourFbx;
-            } else {
-                return false;
-            }
-        } else {
-            log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' .  (__('AUCUN APPEL', __FILE__))  .  ':/fg:');
+        // Pas de clé success : aucun appel
+        if (!isset($result['success'])) {
+            log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . (__('AUCUN APPEL', __FILE__)) . ':/fg:');
             return $retourFbx;
         }
+        // success à false : erreur
+        if (!$result['success']) {
+            return false;
+        }
+
+        $timestampToday = mktime(0, 0, 0, date('n'), date('j'), date('Y'));
+        $dateToday = date('d/m/Y', $timestampToday);
+        $timeToday = date('H:i', $timestampToday);
+        log::add('Freebox_OS', 'debug', '──────────▶︎:fg-success: ' . (__('Date et heure du jour', __FILE__)) . ' ::/fg: ' . $dateToday . ' ' . $timeToday . ' (' . $timestampToday . ')');
+
+        if (isset($result['result']) && is_array($result['result'])) {
+            $nb_call = count($result['result']);
+            // Outgoing
+            $cptAppel_outgoing = 0;
+            $cptAppel_outgoing_new = 0;
+            // Missed
+            $cptAppel_missed = 0;
+            $cptAppel_missed_new = 0;
+            // Accepted
+            $cptAppel_accepted = 0;
+            $cptAppel_accepted_new = 0;
+
+            for ($k = 0; $k < $nb_call; $k++) {
+                $call = $result['result'][$k];
+                $jour = $call['datetime'];
+                $date = date('d/m/Y', $jour);
+                $time = date('H:i', $jour);
+
+                if ($jour >= $timestampToday) {
+                    log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure d\'appel avec l\'ID', __FILE__)) . ' ' . $call['id'] . '::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')');
+
+                    $name = (($call['name'] ?? null) == null) ? ($call['number'] ?? '') : $call['name'];
+                    $isNew = (($call['new'] ?? false) == true);
+                    $ligne = $name . ' ' . (__('à', __FILE__)) . ' ' . $time . ' ' . (__('de', __FILE__)) . ' ' . $this->fmt_duree($call['duration'] ?? 0);
+
+                    if ($call['type'] == 'missed') {
+                        if ($isNew) {
+                            // Uniquement les nouveaux appels
+                            $cptAppel_missed_new++;
+                            $listNumber_missed_new .= ($listNumber_missed_new === '' ? '' : '<br>') . $ligne;
+                        } else {
+                            // Ensemble des appels
+                            $cptAppel_missed++;
+                            $listNumber_missed .= ($listNumber_missed === '' ? '' : '<br>') . $ligne;
+                        }
+                    }
+                    if ($call['type'] == 'accepted') {
+                        if ($isNew) {
+                            // Uniquement les nouveaux appels
+                            $cptAppel_accepted_new++;
+                            $listNumber_accepted_new .= ($listNumber_accepted_new === '' ? '' : '<br>') . $ligne;
+                        } else {
+                            // Ensemble des appels
+                            $cptAppel_accepted++;
+                            $listNumber_accepted .= ($listNumber_accepted === '' ? '' : '<br>') . $ligne;
+                        }
+                    }
+                    if ($call['type'] == 'outgoing') {
+                        $cptAppel_outgoing++;
+                        if ($isNew) {
+                            $cptAppel_outgoing_new++;
+                            $listNumber_outgoing_new .= ($listNumber_outgoing_new === '' ? '' : '<br>') . $ligne;
+                        }
+                        $listNumber_outgoing .= ($listNumber_outgoing === '' ? '' : '<br>') . $ligne;
+                    }
+                } else {
+                    log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure d\'appel avec l\'ID', __FILE__)) . ' ' . $call['id'] . '::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')' . ' :fg-warning:' . (__('cet appel est exclu de la liste', __FILE__)) . ':/fg:');
+                }
+            }
+            $retourFbx = array('missed' => $cptAppel_missed, 'listmissed' => $listNumber_missed, 'missed_new' => $cptAppel_missed_new, 'listmissed_new' => $listNumber_missed_new, 'accepted' => $cptAppel_accepted, 'listaccepted' => $listNumber_accepted, 'accepted_new' => $cptAppel_accepted_new, 'listaccepted_new' => $listNumber_accepted_new, 'outgoing' => $cptAppel_outgoing, 'listoutgoing' => $listNumber_outgoing, 'listoutgoing_new' => $listNumber_outgoing_new);
+        }
+        return $retourFbx;
     }
     public function nb_voicemail()
     {
@@ -1059,67 +1034,67 @@ class Free_API
         $cptAppel_Voicemail_nb = 0;
         $voicemail_list = '';
         $voicemail_list_new = '';
-        $Free_API = new Free_API();
-        $result = $Free_API->universal_get('universalAPI', null, null, 'call/voicemail', true, true, true);
+
+        $result = $this->universal_get('universalAPI', null, null, 'call/voicemail', true, true, true);
         $retourFbx = array('voicemail_nb' => 0, 'voicemail_list' => "", 'voicemail_list_new' => "");
-        if ($result === false) {
+
+        // Erreur ou retour inattendu (false, 'service_down', null...)
+        if ($result === false || !is_array($result)) {
             return false;
         }
-        if (isset($result['success'])) {
-            if ($result['success']) {
-                $timestampToday = mktime(0, 0, 0, date('n'), date('j'), date('Y'));
-                $dateToday = date('d/m/Y', $timestampToday);
-                $timeToday = date('H:i', $timestampToday);
-                log::add('Freebox_OS', 'debug', '──────────▶︎:fg-success: ' . (__('Date et heure du jour', __FILE__)) . ' ::/fg: ' . $dateToday . ' ' . $timeToday    . ' (' . $timestampToday . ')');
-                if (isset($result['result'])) {
-                    $cptAppel_Voicemail_nb = count($result['result']);
-                    for ($k = 0; $k < $cptAppel_Voicemail_nb; $k++) {
-                        $jour = $result['result'][$k]['date'];
-                        $date = date('d/m/Y', $jour);
-                        $time = date('H:i', $result['result'][$k]['date']);
-                        $name = "+" . $result['result'][$k]['country_code'] . $result['result'][$k]['phone_number'];
-                        //log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure du message vocal', __FILE__)) . ':/fg: :fg-warning:' . $result['result'][$k]['id'] . ')::/fg: ' . $date . ' ' . $time  . ' ('  . $jour . ')');
-                        if ($result['result'][$k]['read'] === false) {
-                            if ($voicemail_list_new === '') {
-                                $newligne = null;
-                            } else {
-                                $newligne = '<br>';
-                            }
-                            $voicemail_list_new .= $newligne . $name . ' ' . (__('à', __FILE__)) . ' ' . $time . ' ' . (__('de', __FILE__)) . ' ' . $this->fmt_duree($result['result'][$k]['duration']);
-                            log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure du message vocal non lu', __FILE__)) . ':/fg: :fg-warning:' . $name . $result['result'][$k]['id'] . ')::/fg: ' . $date . ' ' . $time  . ' ('  . $jour . ')');
-                        }
-                        if ($voicemail_list === '') {
-                            $newligne = null;
-                        } else {
-                            $newligne = '<br>';
-                        }
-                        $voicemail_list .= $newligne . $name . ' ' . (__('à', __FILE__)) . ' ' . $time . ' ' . (__('de', __FILE__)) . ' ' . $this->fmt_duree($result['result'][$k]['duration']);
-                        log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure du message vocal', __FILE__)) . ':/fg: :fg-warning:' . $name . $result['result'][$k]['id'] . ')::/fg: ' . $date . ' ' . $time  . ' ('  . $jour . ')');
-                    }
-                }
-
-                $retourFbx = array('voicemail_nb' => $cptAppel_Voicemail_nb, 'voicemail_list' => $voicemail_list, 'voicemail_list_new' => $voicemail_list_new);
-                return $retourFbx;
-            } else {
-                return false;
-            }
-        } else {
-            log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' .  (__('AUCUN MESSAGE VOCAL', __FILE__))  .  ':/fg:');
+        // Pas de clé success : aucun message vocal
+        if (!isset($result['success'])) {
+            log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . (__('AUCUN MESSAGE VOCAL', __FILE__)) . ':/fg:');
             return $retourFbx;
         }
+        // success à false : erreur
+        if (!$result['success']) {
+            return false;
+        }
+
+        $timestampToday = mktime(0, 0, 0, date('n'), date('j'), date('Y'));
+        $dateToday = date('d/m/Y', $timestampToday);
+        $timeToday = date('H:i', $timestampToday);
+        log::add('Freebox_OS', 'debug', '──────────▶︎:fg-success: ' . (__('Date et heure du jour', __FILE__)) . ' ::/fg: ' . $dateToday . ' ' . $timeToday . ' (' . $timestampToday . ')');
+
+        if (isset($result['result']) && is_array($result['result'])) {
+            $cptAppel_Voicemail_nb = count($result['result']);
+            for ($k = 0; $k < $cptAppel_Voicemail_nb; $k++) {
+                $message = $result['result'][$k];
+                $jour = $message['date'];
+                $date = date('d/m/Y', $jour);
+                $time = date('H:i', $jour);
+                $name = "+" . ($message['country_code'] ?? '') . ($message['phone_number'] ?? '');
+                $id = $message['id'] ?? '';
+                $ligne = $name . ' ' . (__('à', __FILE__)) . ' ' . $time . ' ' . (__('de', __FILE__)) . ' ' . $this->fmt_duree($message['duration'] ?? 0);
+
+                if (($message['read'] ?? null) === false) {
+                    $voicemail_list_new .= ($voicemail_list_new === '' ? '' : '<br>') . $ligne;
+                    log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure du message vocal non lu', __FILE__)) . ':/fg: :fg-warning:' . $name . $id . ')::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')');
+                }
+                $voicemail_list .= ($voicemail_list === '' ? '' : '<br>') . $ligne;
+                log::add('Freebox_OS', 'debug', '──────────▶︎ :fg-success:' . (__('Date et heure du message vocal', __FILE__)) . ':/fg: :fg-warning:' . $name . $id . ')::/fg: ' . $date . ' ' . $time . ' (' . $jour . ')');
+            }
+        }
+
+        $retourFbx = array('voicemail_nb' => $cptAppel_Voicemail_nb, 'voicemail_list' => $voicemail_list, 'voicemail_list_new' => $voicemail_list_new);
+        return $retourFbx;
     }
 
-    function fmt_duree($duree)
+    public function fmt_duree($duree)
     {
-        if (floor($duree) == 0) return '0s';
-        $h = floor($duree / 3600);
-        $m = floor(($duree % 3600) / 60);
+        $duree = (int) $duree;
+        if ($duree <= 0) {
+            return '0s';
+        }
+        $h = intdiv($duree, 3600);
+        $m = intdiv($duree % 3600, 60);
         $s = $duree % 60;
         $fmt = '';
         if ($h > 0) $fmt .= $h . 'h ';
         if ($m > 0) $fmt .= $m . 'min ';
         if ($s > 0) $fmt .= $s . 's';
-        return ($fmt);
+        return trim($fmt);
     }
 
     public function mac_filter_list()
