@@ -392,10 +392,6 @@ class Free_API
         $api_url = (string) $api_url;
         $msg = trim((string) $msg);
         $log_level = 'Error';
-        if (strpos($api_url, '/player/') !== false && $error_code == 'invalid_api_version') {
-            $log_level = 'Debug';
-            log::add('Freebox_OS', 'debug', ':fg-warning: ───▶︎ ' . __('Annulation du message d\'erreur pour le Player avec la version de l\'API', __FILE__) . ':/fg: : ' . $api_url);
-        }
         $rules = array(
             'not_found' => array(
                 array('url' => array('/home/nodes/', '/home/tileset/'), 'text' => __('Pas d\'équipement domotique avec cet ID', __FILE__), 'level' => 'Error'),
@@ -404,7 +400,6 @@ class Free_API
             ),
             'exist' => array(
                 array('url' => array('/wifi/mac_filter/'), 'text' => __('Impossible d’ajouter une entrée de filtrage MAC : Entrée déjà existante', __FILE__)),
-                array('text' => __('[Message inconnu]', __FILE__)),
             ),
             'auth_required' => array(
                 'text'   => __('[Redémarrage session à cause de l\'erreur]', __FILE__),
@@ -418,7 +413,6 @@ class Free_API
                     'text' => __('Pas de Freeplug avec cet identifiant', __FILE__),
                     'level'  => 'Debug'
                 ),
-                array('text' => __('[Message inconnu]', __FILE__)),
             ),
             'no_such_vm' => array(
                 'text'   => __('Erreur VM : La VM n\'existe pas ou l\'application n\'est pas compatible avec la box', __FILE__),
@@ -444,6 +438,7 @@ class Free_API
             'service_down' => array(
                 'text'   => __('Pas d\'accès à internet', __FILE__),
                 'level'  => 'Debug',
+                'return' => 'result',
             ),
             'internal_error' => array(
                 array(
@@ -478,8 +473,17 @@ class Free_API
                 ),
             ),
             'invalid_api_version' => array(
-                'text' => __('La version de l\'API n\'est pas compatible', __FILE__),
-                'return' => 'result',
+                array(
+                    'url'    => array('/player/'),
+                    'text'   => __('La version de l\'API n\'est pas compatible', __FILE__),
+                    'level'  => 'Debug',
+                    'return' => 'result',
+                    'log'    => __('Annulation du message d\'erreur pour le Player avec la version de l\'API', __FILE__),
+                ),
+                array(
+                    'text'   => __('La version de l\'API n\'est pas compatible', __FILE__),
+                    'return' => 'result',
+                ),
             ),
             'insufficient_rights' => array('text' => __('Erreur Autorisation : Les autorisations de votre application ne vous permettent pas d\'accéder à cette API', __FILE__)),
             'missing_right' => array('text' => __('Erreur Autorisation : Les autorisations de votre application ne vous permettent pas d\'accéder à cette API', __FILE__)),
@@ -517,6 +521,9 @@ class Free_API
                 $result['msg_box2']      = $rule['text2'] ?? null;
                 $result['log_level']     = $rule['level'] ?? $result['log_level'];
                 $result['return_result'] = $rule['return'] ?? false;
+                if (isset($rule['log'])) {
+                    log::add('Freebox_OS', 'debug', ':fg-warning: ───▶︎ ' . $rule['log'] . ':/fg: : ' . $api_url);
+                }
                 break;
             }
         }
@@ -640,6 +647,7 @@ class Free_API
         } else if ($id == null && $update == 'tiles') {
             $id = '/all';
         }
+        $config = null;
         switch ($update) {
             case 'network':
                 $config = 'api/' . $API_version . '/' . $update_type;
@@ -669,9 +677,13 @@ class Free_API
                 );
                 break;
             case 'PortForwarding':
-                $config = '/api/' . $API_version . '/fw/redir/';
+                $config = 'api/' . $API_version . '/fw/redir';
                 $config_log = (__('Redirection de port', __FILE__));
                 break;
+        }
+        if ($config === null) {
+            log::add('Freebox_OS', 'debug', ' KO  [universal_get] ' . __('Type de requête inconnu', __FILE__) . ' : ' . $update);
+            return false;
         }
         $Type_log = array(
             "log_request" =>  $log_request,
@@ -681,14 +693,7 @@ class Free_API
         if ($result === 'auth_required') {
             $result = $this->fetch('/' . $config, $Parameter, $fonction, $Type_log);
         }
-        if ($result === 'service_down') {
-            $result = 'service_down';
-            return $result;
-        } else if ($result === 'no_such_vm') {
-            $result = 'no_such_vm';
-            return $result;
-        } else if ($result === 'invalid_api_version') {
-            $result = 'invalid_api_version';
+        if ($result === 'service_down' || $result === 'no_such_vm' || $result === 'invalid_api_version') {
             return $result;
         }
 
