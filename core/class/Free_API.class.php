@@ -1035,7 +1035,7 @@ class Free_API
         $voicemail_list = '';
         $voicemail_list_new = '';
 
-        $result = $this->universal_get('universalAPI', null, null, 'call/voicemail', true, true, true);
+        $result = $this->universal_get('universalAPI', null, null, 'call/voicemail/', true, true, true);
         $retourFbx = array('voicemail_nb' => 0, 'voicemail_list' => "", 'voicemail_list_new' => "");
 
         // Erreur ou retour inattendu (false, 'service_down', null...)
