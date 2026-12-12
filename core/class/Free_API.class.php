@@ -389,145 +389,138 @@ class Free_API
 
     private static function msg_box($error_code, $msg = null, $api_url = null)
     {
-        $msg_box2 = null;
-        $return_result = false;
-        if (strpos($api_url, '/player/') !== false     && $error_code == 'invalid_api_version') {
+        $api_url = (string) $api_url;
+        $msg = trim((string) $msg);
+        $log_level = 'Error';
+        if (strpos($api_url, '/player/') !== false && $error_code == 'invalid_api_version') {
             $log_level = 'Debug';
-            log::add('Freebox_OS', 'debug', ':fg-warning: ───▶︎ ' . (__('Annulation du message d\'erreur pour le Player avec la version de l\'API', __FILE__))  .  ':/fg:' . ' : ' . $api_url);
-        } else {
-            $log_level = 'Error';
+            log::add('Freebox_OS', 'debug', ':fg-warning: ───▶︎ ' . __('Annulation du message d\'erreur pour le Player avec la version de l\'API', __FILE__) . ':/fg: : ' . $api_url);
         }
-
-        switch ($error_code) {
-            case "insufficient_rights":
-            case "missing_right":
-                $msg_box1 = (__('Erreur Autorisation : Les autorisations de votre application ne vous permettent pas d\'accéder à cette API', __FILE__));
-                break;
-            case "auth_required":
-                $msg_box1 = (__('[Redémarrage session à cause de l\'erreur]', __FILE__));
-                $msg_box2 = (__('[Redémarrage session Terminée à cause de l\'erreur]', __FILE__));
-                $return_result = 'auth_required';
-                $log_level = 'Debug';
-                break;
-            case "denied_from_external_ip":
-                $msg_box1 = (__('Erreur Accès : Vous essayez d\'obtenir un Token d\'application depuis une adresse IP distante', __FILE__));
-                break;
-            case "nosta":
-                if ($msg == 'Erreur freeplug : Pas de plug avec cet identifiant') {
-                    $log_level = 'Debug';
-                    $msg_box1 = (__('Pas de Freeplug avec cet identifiant', __FILE__));
-                } else {
-                    $msg_box1 = (__('[Message inconnue]', __FILE__));
-                }
-                break;
-            case "new_apps_denied":
-                $msg_box1 = (__('Erreur Application : L\'application a été désactivé', __FILE__));
-                break;
-            case "apps_denied":
-                $msg_box1 = (__('Erreur Application : L\'accès à l\'API depuis les applications a été désactivé', __FILE__));
-                break;
-            case "invalid_token":
-                $msg_box1 =  (__('Erreur : Le Token que vous essayez d\'utiliser est non valide ou a été révoqué', __FILE__));
-                break;
-            case "pending_token":
-                $msg_box1 =  (__('Erreur : Le Token que vous essayez d\'utiliser n\'a pas encore été validé par l\'utilisateur', __FILE__));
-                break;
-            case "invalid_api_version":
-                $msg_box1 = (__('La version de l\'API n\'est pas compatible', __FILE__));
-                $return_result = 'result';
-                break;
-            case "invalid_request":
-                $msg_box1 =  (__('Requête non valide : Impossible d\'analyser JSON', __FILE__));
-                break;
-            case "ratelimited":
-                $msg_box1 =  (__('Erreur AUTRE', __FILE__));
-                break;
-            case "no_such_vm":
-                $msg_box1 = (__('Erreur VM : La VM n\'existe pas ou l\'application n\'ai pas comptatible avec la BOX', __FILE__));
-                $return_result = 'result';
-                break;
-            case "nohost":
-                $log_level = 'Debug';
-                $msg_box1 = (__('Pas d\'appareil connecté avec cette adresse MAC', __FILE__));
-                break;
-            case "not_found":
-                $log_level = 'Debug';
-                if (strpos($api_url, '/home/nodes/') || $api_url == strpos($api_url, '/home/tileset/')) {
-                    $msg_box1 = (__('Pas d\'équipement domotique avec cet ID', __FILE__));
-                    $log_level = 'Error';
-                } else if (strpos($api_url, '/storage/')) {
-                    $msg_box1 = (__('Pas de disque ou de partition avec cet ID', __FILE__));
-                    $log_level = 'Error';
-                } else {
-                    $msg_box1 = (__('Pas d\'équipement avec cet ID', __FILE__));
-                }
-                break;
-            case "nodev":
-                if (strpos($api_url, '/lan/browser/') == true) {
-                    //$log_level = 'Debug';
-                    $msg_box1 = (__('Interface réseau : Interface invalide ou adresse MAC introuvable', __FILE__));
-                } else {
-                    $msg_box1 = (__('Erreur de la modification de l\’hôte', __FILE__));
-                }
-                break;
-            case "exist":
-                if (strpos($api_url, '/wifi/mac_filter/') == true) {
-                    $msg_box1 = (__('Impossible d’ajouter une entrée de filtrage MAC : Entrée déjà existante    ', __FILE__));
-                } else {
-                    $msg_box1 = (__('[Message inconnue]', __FILE__));
-                }
-                $msg_box1 = (__('Impossible d’ajouter une entrée de filtrage MAC : Entrée déjà existante    ', __FILE__));
-
-                break;
-            case "inval":
-                if (strpos($api_url, '/lan/browser/') === true) {
-                    $msg_box1 = (__('Modification réseau : Paramètre invalide', __FILE__));
-                } else {
-                    $msg_box1 = (__('Erreur de la modification de l\’hôte', __FILE__));
-                }
-                break;
-            case "service_down":
-                $log_level = 'Debug';
-                $msg_box1 = (__('Pas d\'accès à internet', __FILE__));
-                break;
-            case "nodev":
-                $log_level = 'Debug';
-                $msg_box1 = (__('Aucun appareil trouvé avec ce nom', __FILE__));
-                break;
-            case "noent":
-                if (strpos($api_url, '/dhcp/static_lease/') == true) {
-                    $msg_box1 = (__('Modification réseau : Impossible de récupérer la liste des baux statiques DHCP : Pas d\’entrée avec cet identifiant', __FILE__));
-                } else {
-                    $log_level = 'Debug';
-                    if ($msg == 'Aucun module 4G détecté') {
-                        $msg_box1 = (__('Aucun module 4G détecté', __FILE__));
-                    } else if ($msg == 'Impossible de récupérer le network control : Pas de contrôle de reseau existant avec ce profil') {
-                        $msg_box1 = (__('Pas de contrôle de parental existant avec ce profil', __FILE__));
-                    } else {
-                        $msg_box1 = (__('ID invalide ou ID de règle invalide', __FILE__));
-                    }
-                }
-                break;
-            case "internal_error":
-                if (strpos($api_url, '/lan/browser/pub') == true || strpos($api_url, 'lan/browser/wifiguest') == true || strpos($api_url, '/dhcp/static_lease') == true) {
-                    $msg_box1 = (__('Erreur interne de la Freebox sur la partie Network, il est conseillé de la redémarrer.', __FILE__));
-                } else {
-                    $msg_box1 = (__('Erreur interne de la Freebox', __FILE__));
-                }
-                $log_level = 'Debug';
-                break;
-            default:
-                $msg_box1 = (__('[Message inconnue]', __FILE__));
-                break;
-        }
-        $msgbox = array(
-            'msg_box1' => $msg_box1,
-            'msg_box2' => $msg_box2,
-            'return_result' => $return_result,
-            'error_code' => $error_code,
-            'log_level' => $log_level
+        $rules = array(
+            'not_found' => array(
+                array('url' => array('/home/nodes/', '/home/tileset/'), 'text' => __('Pas d\'équipement domotique avec cet ID', __FILE__), 'level' => 'Error'),
+                array('url' => array('/storage/'), 'text' => __('Pas de disque ou de partition avec cet ID', __FILE__), 'level' => 'Error'),
+                array('text' => __('Pas d\'équipement avec cet ID', __FILE__), 'level' => 'Debug'),
+            ),
+            'exist' => array(
+                array('url' => array('/wifi/mac_filter/'), 'text' => __('Impossible d’ajouter une entrée de filtrage MAC : Entrée déjà existante', __FILE__)),
+                array('text' => __('[Message inconnu]', __FILE__)),
+            ),
+            'auth_required' => array(
+                'text'   => __('[Redémarrage session à cause de l\'erreur]', __FILE__),
+                'text2'  => __('[Redémarrage session Terminée à cause de l\'erreur]', __FILE__),
+                'return' => 'auth_required',
+                'level'  => 'Debug',
+            ),
+            'nosta' => array(
+                array(
+                    'url' => array('/freeplug/'),
+                    'text' => __('Pas de Freeplug avec cet identifiant', __FILE__),
+                    'level'  => 'Debug'
+                ),
+                array('text' => __('[Message inconnu]', __FILE__)),
+            ),
+            'no_such_vm' => array(
+                'text'   => __('Erreur VM : La VM n\'existe pas ou l\'application n\'est pas compatible avec la box', __FILE__),
+                'return' => 'result',
+            ),
+            'nohost' => array(
+                'text'   => __('Pas d\'appareil connecté avec cette adresse MAC', __FILE__),
+                'level'  => 'Debug',
+            ),
+            'nodev' => array(
+                array(
+                    'url'  => array('/lan/browser/'),
+                    'text' => __('Interface réseau : Interface invalide ou adresse MAC introuvable', __FILE__),
+                ),
+                array(
+                    'text' => __('Erreur de la modification de l\'hôte', __FILE__),
+                ),
+            ),
+            'inval' => array(
+                array('url' => array('/lan/browser/'), 'text' => __('Modification réseau : Paramètre invalide', __FILE__)),
+                array('text' => __('Erreur de la modification de l\'hôte', __FILE__)),
+            ),
+            'service_down' => array(
+                'text'   => __('Pas d\'accès à internet', __FILE__),
+                'level'  => 'Debug',
+            ),
+            'internal_error' => array(
+                array(
+                    'url'   => array('/lan/browser/pub', 'lan/browser/wifiguest', '/dhcp/static_lease'),
+                    'text'  => __('Erreur interne de la Freebox sur la partie Network, il est conseillé de la redémarrer.', __FILE__),
+                    'level' => 'Debug',
+                ),
+                array(
+                    'text'  => __('Erreur interne de la Freebox', __FILE__),
+                    'level' => 'Debug',
+                ),
+            ),
+            'noent' => array(
+                array(
+                    'url'   => array('/dhcp/static_lease/'),
+                    'text'  => __('Modification réseau : Impossible de récupérer la liste des baux statiques DHCP : Pas d\'entrée avec cet identifiant', __FILE__),
+                    'level' => 'Error',
+                ),
+                array(
+                    'url'   => array('/connection/aggregation'),
+                    'text'  => __('Aucun module 4G détecté', __FILE__),
+                    'level' => 'Debug',
+                ),
+                array(
+                    'url'   => array('/network_control/'),
+                    'text'  => __('Pas de contrôle de parental existant avec ce profil', __FILE__),
+                    'level' => 'Debug',
+                ),
+                array(
+                    'text'  => __('ID invalide ou ID de règle invalide', __FILE__),
+                    'level' => 'Debug',
+                ),
+            ),
+            'invalid_api_version' => array(
+                'text' => __('La version de l\'API n\'est pas compatible', __FILE__),
+                'return' => 'result',
+            ),
+            'insufficient_rights' => array('text' => __('Erreur Autorisation : Les autorisations de votre application ne vous permettent pas d\'accéder à cette API', __FILE__)),
+            'missing_right' => array('text' => __('Erreur Autorisation : Les autorisations de votre application ne vous permettent pas d\'accéder à cette API', __FILE__)),
+            'denied_from_external_ip' => array('text' => __('Erreur Accès : Vous essayez d\'obtenir un Token d\'application depuis une adresse IP distante', __FILE__)),
+            'new_apps_denied' => array('text' => __('Erreur Application : L\'application a été désactivé', __FILE__)),
+            'apps_denied' => array('text' => __('Erreur Application : L\'accès à l\'API depuis les applications a été désactivé', __FILE__)),
+            'invalid_token' => array('text' => __('Erreur : Le Token que vous essayez d\'utiliser est non valide ou a été révoqué', __FILE__)),
+            'pending_token' => array('text' => __('Erreur : Le Token que vous essayez d\'utiliser n\'a pas encore été validé par l\'utilisateur', __FILE__)),
+            'invalid_request' => array('text' => __('Requête non valide : Impossible d\'analyser JSON', __FILE__)),
+            'ratelimited' => array('text' => __('Trop d\'erreurs d\'authentification ont été commises depuis votre adresse IP', __FILE__)),
         );
-        return $msgbox;
+        $result = array(
+            'msg_box1'      => ($msg !== '') ? $msg : __('[Message inconnu]', __FILE__),
+            'msg_box2'      => null,
+            'return_result' => false,
+            'error_code'    => $error_code,
+            'log_level'     => $log_level,
+        );
+
+        $entry = $rules[$error_code] ?? array();
+        if (isset($entry['text'])) {
+            $entry = array($entry);
+        }
+
+        foreach ($entry as $rule) {
+            $urlOk = empty($rule['url']);
+            foreach ($rule['url'] ?? array() as $needle) {
+                if (strpos($api_url, $needle) !== false) {
+                    $urlOk = true;
+                    break;
+                }
+            }
+            if ($urlOk) {
+                $result['msg_box1']      = $rule['text'];
+                $result['msg_box2']      = $rule['text2'] ?? null;
+                $result['log_level']     = $rule['level'] ?? $result['log_level'];
+                $result['return_result'] = $rule['return'] ?? false;
+                break;
+            }
+        }
+        return $result;
     }
 
     public function close_session()
