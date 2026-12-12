@@ -68,6 +68,7 @@
         "Traitement de la Mise à jour de WebSocket": "Elaborazione dell'aggiornamento WebSocket",
         "Trop d\\'erreurs d\\'authentification ont été commises depuis votre adresse IP": "Sono stati rilevati troppi errori di autenticazione provenienti dal tuo indirizzo IP",
         "Type de requête": "Tipo di richiesta",
+        "Type de requête inconnu": "Tipo di richiesta sconosciuto",
         "Version API Non Défini Compatible avec la Freebox": "Versione API Non definita Compatibile con Freebox",
         "Vide": "Vuoto",
         "[Message inconnu]": "[Messaggio sconosciuto]",
