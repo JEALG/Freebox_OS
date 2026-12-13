@@ -1101,7 +1101,7 @@ class Free_Refresh
             log::add('Freebox_OS', 'debug', ':fg-success:───▶︎ ' . (__('La version API du player est disponible', __FILE__)) . ':/fg: : ' . $player_API_VERSION);
         } else {
             if (!isset($results_player['api_version'])) {
-                log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . (__('La version API du player n\'est disponible', __FILE__)) . ':/fg:');
+                log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . (__('La version API du player n\'est disponible', __FILE__)) . ':/fg:' . ' [  KO  ]');
             } else {
                 $player_API_VERSION = $results_player['api_version'];
                 log::add('Freebox_OS', 'debug', ':fg-warning:───▶︎ ' . (__('La version API du player n\'est disponible, utilisation API par défaut', __FILE__)) . ':/fg: : ' . $player_API_VERSION);

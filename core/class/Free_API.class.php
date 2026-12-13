@@ -93,16 +93,16 @@ class Free_API
             $_URL = $this->serveur . '/api/' . $API_version . '/login/';
             $http = new com_http($_URL);
             $json = $http->exec(30, 2);
-            //log::add('Freebox_OS', 'debug', '[Freebox Password] : ' . $json);
             log::add('Freebox_OS', 'debug', ' OK  [Freebox Password]');
             $json_connect = json_decode($json, true);
-            if ($json_connect['success'])
-                cache::set('Freebox_OS::Challenge', $json_connect['result']['challenge'], 0);
-            else
+            if (!is_array($json_connect) || empty($json_connect['success']) || !isset($json_connect['result']['challenge'])) {
                 return false;
+            }
+            cache::set('Freebox_OS::Challenge', $json_connect['result']['challenge'], 0);
             return true;
         } catch (Exception $e) {
             log::add('Freebox_OS', 'error', '[Freebox Password] : ' . $e->getCode());
+            return false;
         }
     }
 
@@ -176,7 +176,7 @@ class Free_API
         }
     }
 
-    public function getFreeboxOpenSession() //Doit correspondre a la fonction session de freboxsession.js homebridge freebox
+    public function getFreeboxOpenSession()
     {
         try {
             $challenge = cache::byKey('Freebox_OS::Challenge');
@@ -199,25 +199,24 @@ class Free_API
             )));
             $json = $http->exec(30, 2);
             log::add('Freebox_OS', 'debug', ' OK  [Freebox Open Session]');
-            //log::add('Freebox_OS', 'debug', '[Freebox Open Session] : ' . $json);
             $result = json_decode($json, true);
 
-            if (!$result['success']) {
+            if (!is_array($result) || empty($result['success']) || empty($result['result']['session_token'])) {
                 $this->ErrorLoop++;
                 $this->close_session();
                 if ($this->ErrorLoop < 5) {
-                    if ($this->getFreeboxOpenSession() === false)
-                        return false;
+                    return $this->getFreeboxOpenSession();
                 }
-                log::add('Freebox_OS', 'debug', ' KO  [Freebox Etat Session] : ' . $result['success']);
-            } else {
-                cache::set('Freebox_OS::SessionToken', $result['result']['session_token'], 0);
-                log::add('Freebox_OS', 'debug', ' OK  [Freebox Etat Session]');
-                return true;
+                log::add('Freebox_OS', 'debug', ' KO  [Freebox Etat Session]');
+                return false;
             }
-            return false;
+            $this->ErrorLoop = 0;
+            cache::set('Freebox_OS::SessionToken', $result['result']['session_token'], 0);
+            log::add('Freebox_OS', 'debug', ' OK  [Freebox Etat Session]');
+            return true;
         } catch (Exception $e) {
             log::add('Freebox_OS', 'error', '[Freebox Open Session] : ' . $e->getCode());
+            return false;
         }
     }
 
@@ -253,6 +252,9 @@ class Free_API
     public function fetch($api_url, $params = array(), $method = 'GET', $Type_log = false)
     {
         try {
+            if (!is_array($Type_log)) {
+                $Type_log = array();
+            }
             // Vérification du SESSION_TOKEN.
             $sessionStatus = $this->checkSessionToken();
             if ($sessionStatus === 'error') {
@@ -299,45 +301,37 @@ class Free_API
                 log::add('Freebox_OS', 'debug', $requetURL);
             }
 
-            $ch = curl_init();
-            curl_setopt($ch, CURLOPT_URL, $url);
-            curl_setopt($ch, CURLOPT_FRESH_CONNECT, true);
-            curl_setopt($ch, CURLOPT_HEADER, false);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_COOKIESESSION, true);
+            // Requête via com_http (core Jeedom).
             $_timeout = 60;
-            curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $_timeout);
-            curl_setopt($ch, CURLOPT_TIMEOUT, $_timeout);
-            curl_setopt($ch, CURLOPT_ENCODING, 'UTF-8');
-            curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+            $http = new com_http($url);
+            $http->setHeader(array('Content-Type: application/json', 'X-Fbx-App-Auth: ' . $token));
 
+            $curlopt = array(CURLOPT_CONNECTTIMEOUT => $_timeout);
             if ($method == 'POST') {
-                curl_setopt($ch, CURLOPT_POST, true);
+                $curlopt[CURLOPT_POST] = true;
             }
             if (in_array($method, array('DELETE', 'PUT', 'POST', 'GET'))) {
-                curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
+                $curlopt[CURLOPT_CUSTOMREQUEST] = $method;
+            }
+            if ($params) {
+                $curlopt[CURLOPT_POSTFIELDS] = json_encode($params);
+            }
+            $http->setCURLOPT($curlopt);
+
+            // Une seule tentative pour les écritures, pour éviter de rejouer une action.
+            $maxRetry = ($method == 'GET') ? 2 : 1;
+            try {
+                $content = $http->exec($_timeout, $maxRetry);
+            } catch (Exception $e) {
+                return '[WARNING] ' . (__('Erreur de connexion cURL vers', __FILE__)) . ' ' .
+                    $this->serveur . $api_url . ' : ' . $e->getMessage();
             }
 
-            if ($params) {
-                curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($params));
-            }
-            $headers = array('Content-Type: application/json', 'X-Fbx-App-Auth: ' . $token);
-            curl_setopt($ch, CURLOPT_VERBOSE, true);
-            curl_setopt($ch, CURLINFO_HEADER_OUT, true);
-            curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-            $content = curl_exec($ch);
-            $errorno = curl_errno($ch);
-            $error = curl_error($ch);
-            curl_close($ch);
             if (!isset($Type_log['log_result'])) {
                 $Type_log['log_result'] = true;
             }
             if ($Type_log['log_result'] != false) {
                 log::add('Freebox_OS', 'debug', '[Freebox Request Result] : ' . str_replace(array("\r", "\n"), '', (string) $content));
-            }
-            if ($errorno !== 0) {
-                return '[WARNING] ' . (__('Erreur de connexion cURL vers', __FILE__)) . ' ' .
-                    $this->serveur . $api_url . ' : ' . $error;
             }
 
             $result = json_decode($content, true);
@@ -346,38 +340,38 @@ class Free_API
                 return false;
             }
 
-            if (isset($result['success']) || isset($result['error_code'])) {
+            if (isset($result['success']) && $result['success'] === false) {
+                $errCode = isset($result['error_code']) ? $result['error_code'] : null;
+                $msg = self::msg_box($errCode, isset($result['msg']) ? $result['msg'] : '', $api_url);
+                $log_level_color_start = '';
+                $log_level_color_end = '';
+                if ($msg['log_level'] === 'Debug') {
+                    $log_level_color_start = ':fg-warning: ───▶︎ ';
+                    $log_level_color_end = ':/fg:';
+                }
+                log::add('Freebox_OS', $msg['log_level'], $log_level_color_start . $msg['msg_box1'] . ' ───▶︎ ' . $log_level_color_end . (__('Code Erreur', __FILE__)) . ' = ' . $errCode);
 
-                if (isset($result['success']) && $result['success'] === false) {
-
-                    $msg = $this->msg_box(isset($result['error_code']) ? $result['error_code'] : null, isset($result['msg']) ? $result['msg'] : '', $api_url);
-                    $log_level_color_start = '';
-                    $log_level_color_end = '';
-                    if ($msg['log_level'] === 'Debug') {
-                        $log_level_color_start = ':fg-warning: ───▶︎ ';
-                        $log_level_color_end = ':/fg:';
+                if ($msg['return_result'] === false) {
+                    return false;
+                } elseif ($msg['return_result'] == 'auth_required') {
+                    // Invalidation du contrôle du token.
+                    $sessionCheck = cache::byKey('Freebox_OS::SessionCheck');
+                    if (is_object($sessionCheck)) {
+                        $sessionCheck->remove();
                     }
-                    log::add('Freebox_OS',  $msg['log_level'], $log_level_color_start . $msg['msg_box1'] . ' ───▶︎ ' . $log_level_color_end . (__('Code Erreur', __FILE__)) . ' = ' . $result['error_code']);
-
-                    if ($msg['return_result'] == false) {
+                    $this->close_session();
+                    if ($this->getFreeboxOpenSession() === false) {
+                        log::add('Freebox_OS', 'error', ' KO  ' . (__('Impossible de renouveler le Token', __FILE__)));
                         return false;
-                    } elseif ($msg['return_result'] == 'auth_required') {
-                        // Invalidation du contrôle du token.
-                        cache::byKey('Freebox_OS::SessionCheck')->remove();
-                        $this->close_session();
-                        if ($this->getFreeboxOpenSession() === false) {
-                            log::add('Freebox_OS', 'error', ' KO  ' . (__('Impossible de renouveler le Token', __FILE__)));
-                            return false;
-                        }
-                        log::add('Freebox_OS', $msg['log_level'], $msg['msg_box2'] . ' : ' . $result['error_code']);
-                        // La requête initiale n'est pas rejouée.
-                        return 'auth_required';
-                    } elseif ($msg['return_result'] == 'result') {
-                        if ($msg['error_code'] != null) {
-                            return $msg['error_code'];
-                        }
-                        return $result;
                     }
+                    log::add('Freebox_OS', $msg['log_level'], $msg['msg_box2'] . ' : ' . $errCode);
+                    // La requête initiale n'est pas rejouée.
+                    return 'auth_required';
+                } elseif ($msg['return_result'] == 'result') {
+                    if ($msg['error_code'] != null) {
+                        return $msg['error_code'];
+                    }
+                    return $result;
                 }
             }
             return $result;
@@ -558,8 +552,13 @@ class Free_API
             }
             $_URL = $this->serveur . '/api/' . $API_version . '/login/logout/';
             $http = new com_http($_URL);
+            $http->setHeader(array(
+                'Content-Type: application/json',
+                'X-Fbx-App-Auth: ' . $session_token->getValue('')
+            ));
             $http->setPost(array());
-            $json = $http->exec(2, 2);
+            $json = $http->exec(5, 1);
+
             // Log de la réponse brute de la Freebox.
             log::add('Freebox_OS', 'debug', '[Freebox Close Session] : ' . $json);
             $result = json_decode($json, true);
@@ -585,37 +584,41 @@ class Free_API
     public function PortForwarding($id, $fonction = "GET", $active = null, $Mac = null)
     {
         $API_version = $this->API_version;
-        $PortForwardingUrl = '/' . 'api/' . $API_version . '/fw/redir/';
+        $PortForwardingUrl = '/api/' . $API_version . '/fw/redir/';
         $Type_log = array(
-            "log_request" =>  true,
+            "log_request" => true,
             "log_result" => true
         );
         $PortForwarding = $this->fetch($PortForwardingUrl, null, "GET", $Type_log);
         $id = str_replace("ether-", "", $id);
         $id = strtoupper($id);
-        log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Lecture des ports', __FILE__)) . ' : ' . (__('Adresse Mac', __FILE__)) . ' : '  . $Mac . ' - ' . (__('FONCTION', __FILE__)) . ' ' . $fonction . ' - ' . (__('action', __FILE__)) . ' ' . $active);
-        if ($PortForwarding === false) {
+        log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Lecture des ports', __FILE__)) . ' : ' . (__('Adresse Mac', __FILE__)) . ' : ' . $Mac . ' - ' . (__('FONCTION', __FILE__)) . ' ' . $fonction . ' - ' . (__('action', __FILE__)) . ' ' . $active);
+
+        // Erreur ou retour inattendu (false, chaîne d'erreur, 'service_down'...)
+        if (!is_array($PortForwarding)) {
             log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Aucune donnée', __FILE__)));
             return false;
         }
+
         if ($fonction == "GET") {
             $result = array();
-            foreach ($PortForwarding['result'] as $value) {
-                if ($value['host']['l2ident']['id'] == $Mac) {
+            $ports = (isset($PortForwarding['result']) && is_array($PortForwarding['result'])) ? $PortForwarding['result'] : array();
+            foreach ($ports as $value) {
+                if (($value['host']['l2ident']['id'] ?? null) == $Mac) {
                     $enabled = "0";
-                    if ($value['enabled'] == true) $enabled = "1";
+                    if (($value['enabled'] ?? false) == true) $enabled = "1";
                     array_push($result, array(
-                        'id' => $value['id'],
+                        'id' => $value['id'] ?? null,
                         'enabled' => $enabled,
-                        'src_ip' => $value['src_ip'],
-                        'wan_port_start' => $value['wan_port_start'],
-                        'wan_port_end' => $value['wan_port_end'],
-                        'ip_proto' => $value['ip_proto'],
-                        'lan_ip' => $value['lan_ip'],
-                        'lan_port' => $value['lan_port'],
-                        'comment' => $value['comment']
+                        'src_ip' => $value['src_ip'] ?? null,
+                        'wan_port_start' => $value['wan_port_start'] ?? null,
+                        'wan_port_end' => $value['wan_port_end'] ?? null,
+                        'ip_proto' => $value['ip_proto'] ?? null,
+                        'lan_ip' => $value['lan_ip'] ?? null,
+                        'lan_port' => $value['lan_port'] ?? null,
+                        'comment' => $value['comment'] ?? null
                     ));
-                };
+                }
             }
             return $result;
         } elseif ($fonction == "PUT") {
@@ -630,8 +633,8 @@ class Free_API
                 return true;
             }
         }
+        return false;
     }
-
     public function universal_get($update = 'wifi', $id = null, $boucle = 4, $update_type = 'config', $log_request = true, $log_result = true, $_onlyresult = false)
     {
         $API_version = $this->API_version;
@@ -767,6 +770,7 @@ class Free_API
     {
         $API_version = $this->API_version;
         $fonction = "PUT";
+        $config = null;
         $config_log = null;
         $cmd_config = null;
         if ($id != null) {
@@ -788,6 +792,9 @@ class Free_API
                 $cmd_config = 'parental';
                 $config = "/api/" . $API_version . "/network_control/" . $id;
                 $jsontestprofile = $this->fetch($config);
+                if (!is_array($jsontestprofile) || !isset($jsontestprofile['result']) || !is_array($jsontestprofile['result'])) {
+                    return false;
+                }
                 $jsontestprofile = $jsontestprofile['result'];
                 if ($parametre == "denied") {
                     $jsontestprofile['override_until'] = 0;
@@ -822,7 +829,6 @@ class Free_API
                     $config = 'api/' . $API_version . '/' . $_options  . $id;
                     $fonction = $_status_cmd;
                 } else {
-                    //log::add('Freebox_OS', 'debug', '───▶︎ ' . (__('Requête', __FILE__)) . ' : ' . $_options);
                     $config = 'api/' . $API_version . '/' . $_options;
                     $fonction = "POST";
                 }
@@ -866,7 +872,6 @@ class Free_API
                 }
                 break;
             case 'set_tiles':
-                //log::add('Freebox_OS', 'debug', '───▶︎ Info nodeid : ' . $nodeId . ' -- Id: ' . $id . ' -- Paramètre : ' . $parametre);
                 $config = 'api/' . $API_version . '/home/endpoints/';
                 $cmd_config = 'enabled';
                 $config_log = (__('Mise à jour de', __FILE__)) . ' : ';
@@ -886,10 +891,10 @@ class Free_API
             }
         }
         if ($update == 'parental' || $update == 'VM') {
-            $return = $this->fetch('/' . $config . '', $parametre, $fonction, $Type_log);
+            $return = $this->fetch('/' . $config, $parametre, $fonction, $Type_log);
         } else if ($update == 'universal_put') {
-            $return = $this->fetch('/' . $config,  $_options_2, $fonction, $Type_log);
-            if (isset($return['success'])) {
+            $return = $this->fetch('/' . $config, $_options_2, $fonction, $Type_log);
+            if (is_array($return) && isset($return['success'])) {
                 $return_ID = $return['success'];
             } else {
                 $return_ID = $return;
@@ -898,7 +903,7 @@ class Free_API
         } else if ($update == 'set_tiles') {
             $return = $this->fetch('/' . $config . $nodeId . '/' . $id, $parametre, "PUT", $Type_log);
         } else if ($_options == 'mac_filter') {
-            $return = $this->fetch('/' . $config  . '/' . $id, $parametre, $fonction, $Type_log);
+            $return = $this->fetch('/' . $config . '/' . $id, $parametre, $fonction, $Type_log);
         } else if ($update == 'phone') {
             $return = $this->fetch('/' . $config . '/', null, $fonction, $Type_log);
         } else {
@@ -918,15 +923,14 @@ class Free_API
             switch ($update) {
                 case 'wifi':
                 case '4G':
-                    return $return['result']['enabled'];
-
-                    break;
+                    if (is_array($return) && isset($return['result']['enabled'])) {
+                        return $return['result']['enabled'];
+                    }
+                    return false;
                 case 'settile':
-                    return $return['result'];
-                    break;
+                    return is_array($return) ? ($return['result'] ?? false) : false;
                 default:
                     return $return;
-                    break;
             }
         }
     }
@@ -1103,46 +1107,35 @@ class Free_API
         $whitelist = '';
         $blacklist = '';
         $Type_log = array(
-            "log_request" =>  true,
+            "log_request" => true,
             "log_result" => true
         );
-        $result = $this->fetch('/api/' . $API_version . '/wifi/mac_filter/', null, null, $Type_log);
-        if ($result === false)
-            return false;
-        if ($result['success']) {
-            if (isset($result['result'])) {
-                $nb_mac = count($result['result']);
+        $result = $this->fetch('/api/' . $API_version . '/wifi/mac_filter/', null, 'GET', $Type_log);
 
-                for ($k = 0; $k < $nb_mac; $k++) {
-                    $name = $result['result'][$k]['hostname'];
-                    $comment = '';
-                    if ($result['result'][$k]['comment'] != null) {
-                        $comment =  " - " . $result['result'][$k]['comment'];
-                    }
-                    if ($result['result'][$k]['type'] == 'whitelist') {
-
-                        if ($whitelist == null) {
-                            $whitelist  = $name . $comment;
-                        } else {
-                            $whitelist  .= '<br>' . $name . $comment;
-                        }
-                    }
-                    if ($result['result'][$k]['type'] == 'blacklist') {
-                        if ($blacklist == null) {
-                            $blacklist .= $name . $comment;
-                        } else {
-                            $blacklist .= '<br>' . $name . $comment;
-                        }
-                    }
-                }
-                $return = array('blacklist' => $blacklist, 'whitelist' => $whitelist);
-            } else {
-                $empty = __('Vide', __FILE__);
-                $return = array('blacklist' => $empty, 'whitelist' => $empty);
-            }
-            return $return;
-        } else {
+        // Erreur ou retour inattendu (false, chaîne d'erreur, 'service_down'...)
+        if (!is_array($result) || empty($result['success'])) {
             return false;
         }
+
+        if (isset($result['result']) && is_array($result['result'])) {
+            foreach ($result['result'] as $mac) {
+                $name = $mac['hostname'] ?? '';
+                $comment = '';
+                if (($mac['comment'] ?? null) != null) {
+                    $comment = " - " . $mac['comment'];
+                }
+                $type = $mac['type'] ?? '';
+                if ($type == 'whitelist') {
+                    $whitelist .= ($whitelist === '' ? '' : '<br>') . $name . $comment;
+                }
+                if ($type == 'blacklist') {
+                    $blacklist .= ($blacklist === '' ? '' : '<br>') . $name . $comment;
+                }
+            }
+            return array('blacklist' => $blacklist, 'whitelist' => $whitelist);
+        }
+
+        $empty = __('Vide', __FILE__);
+        return array('blacklist' => $empty, 'whitelist' => $empty);
     }
 }
