@@ -23,11 +23,7 @@ class Free_CreateTV
     public static function createTV($create = 'default')
     {
         $logicalinfo = Freebox_OS::getlogicalinfo();
-        if (version_compare(jeedom::version(), "4", "<")) {
-            $templatecore_V4 = null;
-        } else {
-            $templatecore_V4  = 'core::';
-        };
+        $templatecore_V4  = 'core::';
         switch ($create) {
             default:
                 Free_CreateTV::createTV_player($logicalinfo, $templatecore_V4);

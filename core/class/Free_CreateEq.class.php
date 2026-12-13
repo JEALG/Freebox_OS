@@ -28,11 +28,7 @@ class Free_CreateEq
         $date = time();
         $date = date("d/m/Y H:i:s", $date);
         $logicalinfo = Freebox_OS::getlogicalinfo();
-        //if (version_compare(jeedom::version(), "4", "<")) {
-        //  $templatecore_V4 = null;
-        //} else {
         $templatecore_V4  = 'core::';
-        //};
         $API_version = config::byKey('FREEBOX_API', 'Freebox_OS');
         if ($API_version == null || $API_version === 'TEST_V8') {
             $result_API = Freebox_OS::FreeboxAPI();
